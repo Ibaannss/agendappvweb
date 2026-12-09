@@ -33,6 +33,7 @@ class BrevoEmailBackend(BaseEmailBackend):
         super().__init__(fail_silently=fail_silently)
         self.api_key = api_key or getattr(settings, 'BREVO_API_KEY', '')
         self.timeout = getattr(settings, 'BREVO_TIMEOUT', 20)
+        self.ultima_respuesta = None
 
     def send_messages(self, email_messages):
         if not email_messages:
@@ -73,14 +74,32 @@ class BrevoEmailBackend(BaseEmailBackend):
         )
         try:
             with request.urlopen(peticion, timeout=self.timeout) as respuesta:
+                cuerpo = respuesta.read().decode('utf-8', 'replace')
+                self.ultima_respuesta = cuerpo
+                logger.info('Brevo aceptó el correo: %s', cuerpo)
                 return 200 <= respuesta.status < 300
         except error.HTTPError as exc:
             detalle = exc.read().decode('utf-8', 'replace')
+            self.ultima_respuesta = detalle
             logger.error('Brevo respondió %s: %s', exc.code, detalle)
             raise
         except error.URLError as exc:
+            self.ultima_respuesta = str(exc)
             logger.error('No se pudo conectar con Brevo: %s', exc)
             raise
+
+    def listar_remitentes(self):
+        """Devuelve los remitentes configurados en Brevo y si están verificados."""
+        if not self.api_key:
+            raise RuntimeError('BREVO_API_KEY no está configurada.')
+        peticion = request.Request(
+            'https://api.brevo.com/v3/senders',
+            headers={'api-key': self.api_key, 'Accept': 'application/json'},
+            method='GET',
+        )
+        with request.urlopen(peticion, timeout=self.timeout) as respuesta:
+            datos = json.loads(respuesta.read().decode('utf-8'))
+        return datos.get('senders', [])
 
     @staticmethod
     def _payload(mensaje):
