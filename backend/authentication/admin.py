@@ -11,6 +11,12 @@ class RolAdmin(admin.ModelAdmin):
     ordering = ('id_rol',)
 
 
+class AdministradorSucursalInline(admin.TabularInline):
+    model = AdministradorSucursal
+    extra = 1
+    autocomplete_fields = ('sucursal',)
+
+
 @admin.register(Usuario)
 class UsuarioAdmin(admin.ModelAdmin):
     form = UsuarioChangeForm
@@ -19,6 +25,7 @@ class UsuarioAdmin(admin.ModelAdmin):
     search_fields = ('correo', 'nombre', 'apellido')
     list_filter = ('activo', 'is_staff', 'is_superuser', 'id_rol')
     ordering = ('id_usuario',)
+    inlines = [AdministradorSucursalInline]
 
     fieldsets = (
         ('Cuenta', {'fields': ('correo', 'nueva_password', 'confirmar_password')}),
