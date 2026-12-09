@@ -34,7 +34,7 @@ services:
       - key: EMAIL_USE_TLS
         value: "True"
       - key: DEFAULT_FROM_EMAIL
-        value: AgendApp <no-reply@agendapp.cl>
+        value: AgendApp <agendapp.informaciones@gmail.com>
   - type: web
     name: agendapp-web
     runtime: static

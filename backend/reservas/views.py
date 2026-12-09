@@ -32,6 +32,11 @@ class CitaViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
+        # drf-spectacular instancia la vista para generar /api/schema/. En ese
+        # contexto no hay usuario autenticado y no debe lanzarse PermissionDenied;
+        # de lo contrario Swagger recibe un 403 al cargar el esquema.
+        if getattr(self, 'swagger_fake_view', False):
+            return [IsAuthenticated()]
         user = self.request.user
         action = getattr(self, 'action', None)
         if action in ('list', 'retrieve'):

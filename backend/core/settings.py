@@ -178,6 +178,9 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'Documentación interactiva de endpoints para AgendApp (Web y Móvil)',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    # Permite que Swagger cargue /api/schema/ sin JWT. El resto de la API
+    # sigue protegido por DEFAULT_PERMISSION_CLASSES.
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'],
 }
 
 
