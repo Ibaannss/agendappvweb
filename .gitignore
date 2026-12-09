@@ -1,0 +1,46 @@
+# Entornos virtuales Python
+venv/
+.venv/
+frontend/node_modules/
+frontend/dist/
+env/
+
+# Archivos compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Datos y volúmenes de PostgreSQL en Docker
+pgdata/
+postgres_data/
+*.sqlite3
+
+# Variables de entorno secretas (opcional si manejas un .env de pruebas compartido, coméntalo)
+.env
+*.env
+
+# Logs y temporales
+*.log
+.DS_Store
+Thumbs.db
+
+# Configuración de IDEs
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+venv/
+__pycache__/
+*.pyc
+
+# Archivos legacy del prototipo (no forman parte del despliegue React)
+/*.html
+/api-config.js
+/ui-enhancements.css
+/ui-enhancements.js
+/vendor/
+/.vscode/
+
+# Artefactos de build y ejecución
+backend/staticfiles/
+frontend/.vite/
