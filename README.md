@@ -20,6 +20,22 @@ Sistema de gestión de citas con API REST en Django, frontend en React (Vite) y 
 
 > Los HTML del prototipo anterior no forman parte de este repositorio: quedaron excluidos en `.gitignore` porque no se usan en producción.
 
+## Enlaces de interés (producción)
+
+| Recurso | URL |
+| --- | --- |
+| Aplicación web | <https://agendappvweb-1.onrender.com> |
+| API | <https://agendappvweb.onrender.com> |
+| Documentación Swagger | <https://agendappvweb.onrender.com/api/docs/> |
+| Documentación ReDoc | <https://agendappvweb.onrender.com/api/redoc/> |
+| Esquema OpenAPI | <https://agendappvweb.onrender.com/api/schema/> |
+| Estado del servicio | <https://agendappvweb.onrender.com/api/health/> |
+| Panel Django | <https://agendappvweb.onrender.com/admin/> |
+| Repositorio GitHub | <https://github.com/Ibaannss/agendappvweb> |
+| Panel Render | <https://dashboard.render.com> |
+| Consola Neon | <https://console.neon.tech> |
+| Brevo (correos) | <https://app.brevo.com> |
+
 ## Requisitos
 
 - Python 3.13+
@@ -68,12 +84,12 @@ Frontend local: <http://127.0.0.1:5500>. Vite redirige `/api` al backend en `127
 | `SECRET_KEY` | Clave secreta de Django |
 | `ALLOWED_HOSTS` | Hosts permitidos, separados por coma |
 | `DATABASE_URL` | Cadena de conexión PostgreSQL (Neon) |
-| `CORS_ALLOWED_ORIGINS` | Origen del frontend, por ejemplo `https://agendapp-web.onrender.com` |
+| `CORS_ALLOWED_ORIGINS` | Origen del frontend, por ejemplo `https://agendappvweb-1.onrender.com` |
 | `FRONTEND_BASE_URL` | URL pública del frontend (redirección de la raíz y enlaces de correo) |
 | `USE_HTTPS` | `True` en producción |
-| `EMAIL_HOST_USER` | Correo de Gmail para recuperación de contraseña |
-| `EMAIL_HOST_PASSWORD` | Contraseña de aplicación de Gmail |
-| `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` en producción |
+| `EMAIL_BACKEND` | `notificaciones.email_backend.BrevoEmailBackend` en producción |
+| `BREVO_API_KEY` | Clave de la API de Brevo para enviar correos |
+| `DEFAULT_FROM_EMAIL` | Remitente; debe estar verificado en Brevo |
 
 > `.env` está excluido de Git. Nunca subas credenciales reales al repositorio.
 
@@ -91,12 +107,11 @@ Las tablas del negocio usan `managed = False`, por lo que `manage.py migrate` so
 1. Sube el repositorio a GitHub (la raíz debe contener `backend/`, `frontend/` y `render.yaml`).
 2. En Render: **New → Blueprint** y selecciona el repositorio.
 3. Render creará dos servicios:
-   - `agendapp-api` (Django + Gunicorn)
-   - `agendapp-web` (frontend estático)
+   - `agendappvweb` (Django + Gunicorn)
+   - `agendappvweb-1` (frontend estático)
 4. Completa los secretos que no están en el Blueprint:
    - `DATABASE_URL`
-   - `EMAIL_HOST_USER`
-   - `EMAIL_HOST_PASSWORD`
+   - `BREVO_API_KEY`
 5. Verifica las URLs. Si Render agrega un sufijo a los nombres, actualiza:
    - `ALLOWED_HOSTS`
    - `CORS_ALLOWED_ORIGINS`
@@ -113,7 +128,7 @@ El frontend muestra un indicador real de conexión con la API (`API conectada` /
 
 ### Correos que envía la app
 
-Todos se envían con Gmail por SMTP y tienen versión HTML y texto plano:
+Todos tienen versión HTML y texto plano:
 
 - **Confirmación de cita** al cliente al reservar.
 - **Nueva cita** al profesional cuando le agendan una hora.
@@ -122,6 +137,33 @@ Todos se envían con Gmail por SMTP y tienen versión HTML y texto plano:
 - **Recuperación de contraseña** al usuario que la solicita.
 
 Los avisos enviados se registran en `aviso_cita_enviado` para no duplicarse.
+
+#### Por qué Brevo y no Gmail SMTP
+
+Los servicios **Free de Render bloquean el tráfico SMTP saliente** en los puertos 25, 465 y 587. Por eso Gmail SMTP no puede conectar desde producción (el worker termina en timeout). La solución es enviar por **API HTTP sobre el puerto 443** con Brevo.
+
+Configuración en Render → servicio `agendappvweb` → **Environment**:
+
+```env
+EMAIL_BACKEND=notificaciones.email_backend.BrevoEmailBackend
+BREVO_API_KEY=<clave de Brevo>
+DEFAULT_FROM_EMAIL=AgendApp <tu-correo-verificado@gmail.com>
+```
+
+Pasos para obtener la clave:
+
+1. Crea una cuenta en <https://app.brevo.com> (plan Free: 300 correos/día).
+2. Verifica el remitente en **Senders & IP → Senders**; Brevo enviará un correo de confirmación a esa dirección.
+3. Ve a **SMTP & API → API Keys** y crea una clave.
+4. Cópiala en `BREVO_API_KEY` en Render y en tu `backend/.env` local.
+
+Para validar el envío sin crear una cita:
+
+```bash
+python manage.py probar_correo tu-correo@dominio.com
+```
+
+> En local, `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` imprime el correo en consola y no necesita clave.
 
 ### Plan gratuito y recordatorios
 

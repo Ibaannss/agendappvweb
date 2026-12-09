@@ -196,6 +196,11 @@ EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'AgendApp <no-reply@agendapp.cl>')
+
+# Envío por API HTTP (recomendado en Render Free, que bloquea SMTP).
+# Actívalo con EMAIL_BACKEND=notificaciones.email_backend.BrevoEmailBackend
+BREVO_API_KEY = os.getenv('BREVO_API_KEY', '')
+BREVO_TIMEOUT = int(os.getenv('BREVO_TIMEOUT', '20'))
 FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://127.0.0.1:5500')
 USE_HTTPS = os.getenv('USE_HTTPS', 'False').lower() == 'true'
 SECURE_SSL_REDIRECT = USE_HTTPS

@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -7,11 +9,14 @@ from django.db import IntegrityError
 from .models import Usuario
 from profesionales.models import Profesional  # <-- 1. IMPORTACIÓN AGREGADA
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.html import escape
 from rest_framework_simplejwt.tokens import RefreshToken
+
+logger = logging.getLogger(__name__)
 
 class RegistroClienteView(APIView):
     permission_classes = [AllowAny]
@@ -202,13 +207,56 @@ class SolicitarRecuperacionClaveView(APIView):
             token = signer.sign(f"{usuario.id_usuario}:{firma_clave}")
             reset_url = f"{settings.FRONTEND_BASE_URL}/recuperar_clave.html?token={token}&origen={origen}"
 
-            send_mail(
-                subject="Recuperación de contraseña - AgendApp",
-                message=f"Hola {usuario.nombre}, restablece tu clave aquí: {reset_url}",
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[usuario.correo],
-                fail_silently=True,
+            texto = (
+                f'Hola {usuario.nombre},\n\n'
+                'Recibimos una solicitud para restablecer tu contraseña en AgendApp.\n'
+                'Abre este enlace para crear una nueva clave:\n'
+                f'{reset_url}\n\n'
+                'Si no solicitaste el cambio, ignora este correo.\n\n'
+                'AgendApp'
             )
+            html = (
+                '<div style="margin:0;padding:24px;background:#f1f5f9;'
+                'font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">'
+                '<div style="max-width:560px;margin:0 auto;background:#ffffff;'
+                'border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;">'
+                '<div style="background:#0f766e;padding:22px 28px;color:#ffffff;">'
+                '<div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;'
+                'opacity:.85;">AgendApp</div>'
+                '<h1 style="margin:6px 0 0;font-size:21px;">Restablece tu contraseña</h1>'
+                '</div>'
+                '<div style="padding:26px 28px;color:#334155;font-size:15px;line-height:1.6;">'
+                f'<p style="margin:0 0 16px;">Hola {escape(usuario.nombre)},</p>'
+                '<p style="margin:0 0 18px;">Recibimos una solicitud para restablecer tu '
+                'contraseña. Haz clic en el botón para crear una nueva:</p>'
+                f'<p style="margin:0 0 18px;"><a href="{escape(reset_url)}" '
+                'style="display:inline-block;background:#0f766e;color:#ffffff;'
+                'text-decoration:none;padding:12px 22px;border-radius:10px;'
+                'font-weight:600;">Restablecer contraseña</a></p>'
+                '<p style="margin:0 0 8px;color:#64748b;font-size:13px;">'
+                'Si el botón no funciona, copia este enlace en tu navegador:</p>'
+                f'<p style="margin:0 0 18px;word-break:break-all;font-size:12px;'
+                f'color:#64748b;">{escape(reset_url)}</p>'
+                '<p style="margin:0;color:#64748b;font-size:13px;">'
+                'Si no solicitaste el cambio, ignora este correo.</p>'
+                '</div>'
+                '<div style="padding:16px 28px;border-top:1px solid #e2e8f0;'
+                'color:#94a3b8;font-size:12px;">AgendApp · correo automático</div>'
+                '</div></div>'
+            )
+            try:
+                mensaje = EmailMultiAlternatives(
+                    subject="Recuperación de contraseña - AgendApp",
+                    body=texto,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[usuario.correo],
+                )
+                mensaje.attach_alternative(html, 'text/html')
+                mensaje.send(fail_silently=False)
+            except Exception:
+                logger.exception(
+                    'No se pudo enviar el correo de recuperación a %s', usuario.correo
+                )
             if settings.DEBUG:
                 respuesta["debug_reset_url"] = reset_url
 
