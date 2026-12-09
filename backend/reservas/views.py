@@ -144,20 +144,33 @@ class CitaViewSet(viewsets.ModelViewSet):
                 if conflicto or bloqueo:
                     return Response({'error': 'El bloque acaba de dejar de estar disponible. Selecciona otro horario.'}, status=status.HTTP_409_CONFLICT)
                 cita = candidate.save(estado='CONFIRMADA')
-                transaction.on_commit(lambda: self._notificar_confirmacion(cita.pk))
+                transaction.on_commit(lambda: self._notificar(
+                    cita.pk,
+                    (AvisoCitaEnviado.CONFIRMACION, AvisoCitaEnviado.AVISO_PROFESIONAL),
+                ))
         except IntegrityError:
             return Response({'error': 'El horario acaba de ser reservado por otra persona. Elige otro bloque.'}, status=status.HTTP_409_CONFLICT)
         read_serializer = CitaReadSerializer(cita)
         return Response(read_serializer.data, status=status.HTTP_201_CREATED)
 
     @staticmethod
-    def _notificar_confirmacion(cita_id):
+    def _notificar(cita_id, tipos):
+        """Envía en segundo plano los avisos indicados y registra cualquier fallo."""
+        import logging
+
+        logger = logging.getLogger(__name__)
         try:
-            cita = Cita.objects.select_related('id_cliente', 'id_sucursal', 'id_servicio', 'id_profesional__id_usuario').get(pk=cita_id)
-            enviar_aviso(cita, AvisoCitaEnviado.CONFIRMACION)
+            cita = Cita.objects.select_related(
+                'id_cliente', 'id_sucursal', 'id_servicio', 'id_profesional__id_usuario'
+            ).get(pk=cita_id)
         except Exception:
-            import logging
-            logging.getLogger(__name__).exception('No se pudo enviar el correo de confirmación de cita %s', cita_id)
+            logger.exception('No se pudo cargar la cita %s para notificar', cita_id)
+            return
+        for tipo in tipos:
+            try:
+                enviar_aviso(cita, tipo)
+            except Exception:
+                logger.exception('No se pudo enviar el aviso %s de la cita %s', tipo, cita_id)
 
     @action(detail=True, methods=['post', 'patch'], url_path='confirmar')
     def confirmar_cita(self, request, pk=None):
@@ -171,6 +184,7 @@ class CitaViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Solo se pueden confirmar citas pendientes o ya confirmadas.'}, status=status.HTTP_400_BAD_REQUEST)
         cita.estado = 'CONFIRMADA'
         cita.save()
+        transaction.on_commit(lambda: self._notificar(cita.pk, (AvisoCitaEnviado.CONFIRMACION,)))
         return Response({"mensaje": f"Cita #{cita.id_cita} confirmada exitosamente.", "estado": cita.estado}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post', 'patch'], url_path='completar')
@@ -200,6 +214,10 @@ class CitaViewSet(viewsets.ModelViewSet):
         
         cita.estado = 'CANCELADA'
         cita.save()
+        transaction.on_commit(lambda: self._notificar(
+            cita.pk,
+            (AvisoCitaEnviado.CANCELACION, AvisoCitaEnviado.CANCELACION_PROF),
+        ))
         return Response({"mensaje": f"Cita #{cita.id_cita} cancelada exitosamente.", "estado": cita.estado}, status=status.HTTP_200_OK)
 
     def perform_update(self, serializer):
@@ -218,6 +236,11 @@ class CitaViewSet(viewsets.ModelViewSet):
         if nuevo != anterior and nuevo not in transiciones.get(anterior, set()):
             raise ValidationError({'estado': f'Transición no permitida: {anterior} -> {nuevo}.'})
         serializer.save()
+        if nuevo == 'CANCELADA' and anterior != 'CANCELADA':
+            transaction.on_commit(lambda: self._notificar(
+                serializer.instance.pk,
+                (AvisoCitaEnviado.CANCELACION, AvisoCitaEnviado.CANCELACION_PROF),
+            ))
 
 
 class BloqueoAgendaViewSet(viewsets.ModelViewSet):

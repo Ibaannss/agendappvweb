@@ -111,17 +111,37 @@ Las tablas del negocio usan `managed = False`, por lo que `manage.py migrate` so
 
 El frontend muestra un indicador real de conexión con la API (`API conectada` / `API sin conexión`) consultando `/api/health/` cada 30 segundos.
 
+### Correos que envía la app
+
+Todos se envían con Gmail por SMTP y tienen versión HTML y texto plano:
+
+- **Confirmación de cita** al cliente al reservar.
+- **Nueva cita** al profesional cuando le agendan una hora.
+- **Cancelación** al cliente y al profesional cuando se cancela una cita.
+- **Recordatorio** al cliente (manual, ver abajo).
+- **Recuperación de contraseña** al usuario que la solicita.
+
+Los avisos enviados se registran en `aviso_cita_enviado` para no duplicarse.
+
 ### Plan gratuito y recordatorios
 
-Los **Cron Jobs de Render requieren plan pagado**, por eso el Blueprint no los incluye. Para enviar recordatorios en el plan gratuito puedes:
+Los **Cron Jobs de Render requieren plan pagado**, por eso el Blueprint no los incluye. El comando busca citas que empiezan dentro de las próximas 24 horas (±15 minutos); si se ejecuta fuera de esa ventana, puede enviar 0 recordatorios.
 
-- Ejecutarlos manualmente desde Render Shell o en local:
+Opciones para ejecutarlo:
+
+- **Render Shell** del servicio backend:
+
+  ```bash
+  python manage.py enviar_recordatorios
+  ```
+
+- **En local contra la base de producción**, definiendo `DATABASE_URL` y las variables `EMAIL_*` (por ejemplo desde `backend/.env`):
 
   ```powershell
   python manage.py enviar_recordatorios
   ```
 
-- O programar un flujo externo (por ejemplo GitHub Actions) que ejecute ese comando con `DATABASE_URL` y las variables de correo como secretos.
+- **Flujo externo** (GitHub Actions, cron-job.org, etc.) que ejecute el comando con las variables de entorno como secretos.
 
 ## Reglas del negocio
 

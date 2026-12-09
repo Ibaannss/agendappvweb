@@ -5,7 +5,16 @@ from reservas.models import Cita
 class AvisoCitaEnviado(models.Model):
     CONFIRMACION = 'CONFIRMACION'
     RECORDATORIO = 'RECORDATORIO'
-    TIPOS = [(CONFIRMACION, 'Confirmación'), (RECORDATORIO, 'Recordatorio')]
+    CANCELACION = 'CANCELACION'
+    AVISO_PROFESIONAL = 'AVISO_PROFESIONAL'
+    CANCELACION_PROF = 'CANCELACION_PROF'
+    TIPOS = [
+        (CONFIRMACION, 'Confirmación al cliente'),
+        (RECORDATORIO, 'Recordatorio al cliente'),
+        (CANCELACION, 'Cancelación al cliente'),
+        (AVISO_PROFESIONAL, 'Nueva cita al profesional'),
+        (CANCELACION_PROF, 'Cancelación al profesional'),
+    ]
 
     id = models.BigAutoField(primary_key=True)
     cita = models.ForeignKey(Cita, on_delete=models.CASCADE, db_column='id_cita')
